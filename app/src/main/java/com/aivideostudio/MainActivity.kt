@@ -229,5 +229,5 @@ private fun VideoPreview(uri: Uri, onDuration: (Long) -> Unit) {
         }
     }
     DisposableEffect(player) { onDispose { player.release() } }
-    AndroidView(factory = { ctx -> PlayerView(ctx).apply { player = this@apply.player; useController = true } }, modifier = Modifier.fillMaxSize())
+    AndroidView(factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } }, modifier = Modifier.fillMaxSize())
 }
