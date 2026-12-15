@@ -197,6 +197,11 @@ private fun StudioScreen() {
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
+                    LocalAssistantPanel(duration, start, end, onApply = { newStart, newEnd ->
+                        start = newStart
+                        end = newEnd
+                        status = "طبّق مساعد التحرير اقتراح القص محليًا"
+                    })
                     TimelinePanel(uri != null, duration, start, end)
                     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -297,6 +302,77 @@ private fun ToolChip(icon: androidx.compose.ui.graphics.vector.ImageVector, labe
             Icon(icon, null, tint = if (selected) Accent else Color(0xFFB8BBC8), modifier = Modifier.size(17.dp))
             Spacer(Modifier.height(3.dp))
             Text(label, color = if (selected) Color.White else Color(0xFFB8BBC8), fontSize = 9.sp)
+        }
+    }
+}
+
+
+@Composable
+private fun LocalAssistantPanel(
+    duration: Long,
+    currentStart: Long,
+    currentEnd: Long,
+    onApply: (Long, Long) -> Unit
+) {
+    var request by remember { mutableStateOf("") }
+    var answer by remember { mutableStateOf("اكتب أمرًا مثل: اجعل الفيديو 15 ثانية، أو احتفظ بآخر 10 ثوانٍ.") }
+    var hasSuggestion by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("مساعد التحرير المحلي", color = Color.White, fontSize = 14.sp)
+                Spacer(Modifier.weight(1f))
+                Text("BETA · دون إنترنت", color = Mint, fontSize = 9.sp)
+            }
+            Text("يمكنه تنفيذ أوامر القص الأساسية على الفيديو الموجود على جهازك.", color = Color(0xFF9DA2B2), fontSize = 10.sp)
+            OutlinedTextField(
+                value = request,
+                onValueChange = { request = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("مثال: اجعل المقطع 20 ثانية") },
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    focusedBorderColor = Accent,
+                    unfocusedBorderColor = Color(0xFF454957)
+                )
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        if (duration <= 100L) {
+                            answer = "أضف فيديو أولًا حتى أستطيع تطبيق القص."
+                            hasSuggestion = false
+                        } else {
+                            val lower = request.lowercase(Locale.ROOT)
+                            val number = Regex("\\d+").find(lower)?.value?.toLongOrNull()
+                            val seconds = (number ?: (duration / 3000L).coerceAtLeast(5L)).coerceAtLeast(1L)
+                            val span = (seconds * 1000L).coerceAtMost(duration).coerceAtLeast(100L)
+                            val fromEnd = listOf("آخر", "الاخير", "الأخير", "last", "end").any { lower.contains(it) }
+                            val newStart = if (fromEnd) (duration - span).coerceAtLeast(0L) else 0L
+                            val newEnd = if (fromEnd) duration else span
+                            onApply(newStart, newEnd)
+                            answer = if (fromEnd) "اقتراحي: الاحتفاظ بآخر ${timeLabel(span)} من الفيديو." else "اقتراحي: استخدام أول ${timeLabel(span)} من الفيديو."
+                            hasSuggestion = true
+                        }
+                    },
+                    enabled = request.isNotBlank(),
+                    modifier = Modifier.weight(1f)
+                ) { Text("حلّل وطبّق الأمر", fontSize = 11.sp) }
+                OutlinedButton(
+                    onClick = {
+                        if (duration > 100L) {
+                            onApply(0L, duration)
+                            answer = "أعدت حدود القص إلى الفيديو كاملًا."
+                            hasSuggestion = true
+                        }
+                    },
+                    enabled = duration > 100L
+                ) { Text("إلغاء القص", fontSize = 11.sp) }
+            }
+            Text(answer, color = if (hasSuggestion) Mint else Color(0xFFB8BBC8), fontSize = 11.sp)
         }
     }
 }
