@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,8 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,6 +43,12 @@ import androidx.media3.ui.PlayerView
 import java.io.File
 import java.util.Locale
 
+private val AppBg = Color(0xFF101116)
+private val Panel = Color(0xFF1B1D25)
+private val Panel2 = Color(0xFF242732)
+private val Accent = Color(0xFF9B83FF)
+private val Mint = Color(0xFF4BD6B2)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,7 +64,7 @@ private fun StudioScreen() {
     var duration by remember { mutableLongStateOf(0L) }
     var start by remember { mutableLongStateOf(0L) }
     var end by remember { mutableLongStateOf(0L) }
-    var status by remember { mutableStateOf("استورد فيديو لبدء المونتاج") }
+    var status by remember { mutableStateOf("ابدأ باستيراد فيديو إلى مساحة العمل") }
     var exporting by remember { mutableStateOf(false) }
     var resultPath by remember { mutableStateOf<String?>(null) }
 
@@ -66,7 +76,7 @@ private fun StudioScreen() {
             start = 0L
             end = 0L
             resultPath = null
-            status = "تم اختيار الفيديو — جارٍ تجهيز المعاينة"
+            status = "تمت إضافة الفيديو إلى المشروع"
         }
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { response ->
@@ -77,16 +87,16 @@ private fun StudioScreen() {
             start = 0L
             end = 0L
             resultPath = null
-            status = "تم التقاط الفيديو — جارٍ تجهيز المعاينة"
+            status = "تم التقاط الفيديو وإضافته"
         } else {
-            status = "إذا لم يظهر الفيديو، اختره من المعرض."
+            status = "يمكنك اختيار الفيديو من المعرض إذا لم تُرجع الكاميرا ملفًا."
         }
     }
 
     fun exportClip() {
         val source = uri ?: return
-        if (duration <= 0L || end <= start) {
-            status = "حدد بداية ونهاية صحيحتين للمقطع"
+        if (duration <= 100L || end <= start) {
+            status = "حدد بداية ونهاية صحيحتين للمقطع أولًا"
             return
         }
         val folder = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir
@@ -101,17 +111,17 @@ private fun StudioScreen() {
             ).build()
         exporting = true
         resultPath = null
-        status = "جارٍ تنفيذ القص وتصدير MP4…"
+        status = "جارٍ قص الفيديو وتصدير MP4…"
         try {
             Transformer.Builder(context).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: ExportResult) {
                     exporting = false
                     resultPath = output.absolutePath
-                    status = "اكتمل التصدير! حُفظ الفيديو في مجلد Movies الخاص بالتطبيق."
+                    status = "اكتمل التصدير بنجاح"
                 }
                 override fun onError(composition: androidx.media3.transformer.Composition, exportResult: ExportResult, exportException: ExportException) {
                     exporting = false
-                    status = "فشل التصدير: ${exportException.localizedMessage ?: "خطأ غير معروف"}"
+                    status = "تعذر التصدير: ${exportException.localizedMessage ?: "خطأ غير معروف"}"
                     if (output.exists()) output.delete()
                 }
             }).build().start(EditedMediaItem.Builder(clipped).build(), output.absolutePath)
@@ -123,86 +133,216 @@ private fun StudioScreen() {
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFF8B7CFF), secondary = Color(0xFF37D6C0),
-        background = Color(0xFF0B0D14), surface = Color(0xFF171A25)
+        primary = Accent, secondary = Mint, background = AppBg, surface = Panel,
+        onBackground = Color.White, onSurface = Color.White
     )) {
-        Scaffold(containerColor = Color(0xFF0B0D14), topBar = {
-            TopAppBar(title = {
-                Column {
-                    Text("AI VIDEO STUDIO", fontSize = 18.sp)
-                    Text("استوديو المونتاج الذكي", fontSize = 12.sp, color = Color.LightGray)
-                }
-            }, colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF111420), titleContentColor = Color.White))
-        }) { padding ->
-            Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { picker.launch(arrayOf("video/*")) }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("استيراد فيديو")
-                    }
-                    OutlinedButton(onClick = {
-                        camera.launch(Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE))
-                    }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.CameraAlt, null); Spacer(Modifier.width(6.dp)); Text("تصوير")
-                    }
-                }
-                Card(Modifier.fillMaxWidth().height(250.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF171A25)), shape = RoundedCornerShape(18.dp)) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        if (uri == null) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(Icons.Default.Movie, null, tint = Color(0xFF8B7CFF), modifier = Modifier.size(54.dp))
-                                Spacer(Modifier.height(10.dp))
-                                Text("معاينة الفيديو", color = Color.White, style = MaterialTheme.typography.titleLarge)
-                                Text("استورد مقطعًا لبدء العمل", color = Color.LightGray)
-                            }
-                        } else {
-                            VideoPreview(uri!!, onDuration = { d ->
+        Scaffold(
+            containerColor = AppBg,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text("AI VIDEO STUDIO", fontSize = 17.sp)
+                            Text("مساحة تحرير الفيديو", fontSize = 11.sp, color = Color(0xFFB8BBC8))
+                        }
+                    },
+                    actions = {
+                        TextButton(onClick = { picker.launch(arrayOf("video/*")) }) {
+                            Icon(Icons.Default.Add, null); Spacer(Modifier.width(5.dp)); Text("إضافة")
+                        }
+                        Spacer(Modifier.width(6.dp))
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF171820), titleContentColor = Color.White)
+                )
+            }
+        ) { padding ->
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                val wide = maxWidth >= 700.dp
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(if (wide) 14.dp else 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (wide) {
+                        Row(Modifier.fillMaxWidth().height(330.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            PreviewPanel(uri, { d ->
                                 if (d > 0L && d != duration) {
                                     duration = d
                                     if (end == 0L || end > d) end = d
                                     if (start >= end) start = 0L
                                 }
-                            })
+                            }, Modifier.weight(1.65f).fillMaxHeight())
+                            EditPanel(
+                                uri != null, duration, start, end, exporting,
+                                onStart = { start = it.coerceIn(0L, (end - 100L).coerceAtLeast(0L)) },
+                                onEnd = { end = it.coerceIn(start + 100L, duration.coerceAtLeast(start + 100L)) },
+                                onCamera = { camera.launch(Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE)) },
+                                onExport = { exportClip() },
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            )
+                        }
+                    } else {
+                        PreviewPanel(uri, { d ->
+                            if (d > 0L && d != duration) {
+                                duration = d
+                                if (end == 0L || end > d) end = d
+                                if (start >= end) start = 0L
+                            }
+                        }, Modifier.fillMaxWidth().height(230.dp))
+                        EditPanel(
+                            uri != null, duration, start, end, exporting,
+                            onStart = { start = it.coerceIn(0L, (end - 100L).coerceAtLeast(0L)) },
+                            onEnd = { end = it.coerceIn(start + 100L, duration.coerceAtLeast(start + 100L)) },
+                            onCamera = { camera.launch(Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE)) },
+                            onExport = { exportClip() },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    TimelinePanel(uri != null, duration, start, end)
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(8.dp).background(if (exporting) Accent else Mint, RoundedCornerShape(50)))
+                            Spacer(Modifier.width(9.dp))
+                            Text(status, color = Color(0xFFD7D9E2), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            if (resultPath != null) {
+                                TextButton(onClick = {
+                                    val file = File(resultPath!!)
+                                    val shareUri = androidx.core.content.FileProvider.getUriForFile(
+                                        context, context.packageName + ".provider", file
+                                    )
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "video/mp4"
+                                        putExtra(Intent.EXTRA_STREAM, shareUri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(Intent.createChooser(send, "مشاركة الفيديو"))
+                                }) { Text("مشاركة") }
+                            }
                         }
                     }
+                    Text("واجهة مبسطة مستوحاة من برامج المونتاج الاحترافية — أدوات القص والتصدير تعمل محليًا على الجهاز.", color = Color(0xFF858A9B), fontSize = 10.sp)
                 }
-                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF171A25)), shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.ContentCut, null, tint = Color(0xFF37D6C0))
-                            Spacer(Modifier.width(8.dp))
-                            Text("قص الفيديو وتحديد الجزء المطلوب", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                        }
-                        Text("البداية: ${timeLabel(start)}", color = Color.LightGray)
-                        Slider(
-                            value = start.toFloat().coerceIn(0f, (duration - 100L).coerceAtLeast(0L).toFloat()),
-                            onValueChange = { start = it.toLong().coerceIn(0L, (end - 100L).coerceAtLeast(0L)) },
-                            valueRange = 0f..(duration - 100L).coerceAtLeast(1L).toFloat(),
-                            enabled = uri != null && duration > 100L
-                        )
-                        Text("النهاية: ${timeLabel(end)}", color = Color.LightGray)
-                        Slider(
-                            value = end.toFloat().coerceIn((start + 100L).toFloat(), duration.coerceAtLeast(start + 100L).toFloat()),
-                            onValueChange = { end = it.toLong().coerceIn(start + 100L, duration.coerceAtLeast(start + 100L)) },
-                            valueRange = (start + 100L).toFloat()..duration.coerceAtLeast(start + 100L).toFloat(),
-                            enabled = uri != null && duration > 100L
-                        )
-                        Text("المدة الناتجة: ${timeLabel((end - start).coerceAtLeast(0L))}", color = Color(0xFF37D6C0))
-                        Button(onClick = { exportClip() }, enabled = uri != null && duration > 100L && end > start && !exporting, modifier = Modifier.fillMaxWidth()) {
-                            if (exporting) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            else Icon(Icons.Default.FileDownload, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (exporting) "جارٍ التصدير…" else "قص وتصدير MP4")
-                        }
-                        if (resultPath != null) {
-                            Text("مسار الملف: ${resultPath}", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
-                        }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewPanel(uri: Uri?, onDuration: (Long) -> Unit, modifier: Modifier = Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = Color(0xFF08090D)), shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Movie, null, tint = Accent, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(7.dp))
+                Text("المُعاينة", fontSize = 12.sp, color = Color.White)
+                Spacer(Modifier.weight(1f))
+                Text("PROGRAM", fontSize = 9.sp, color = Color(0xFF8E93A4))
+            }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (uri == null) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.Movie, null, tint = Color(0xFF777C8E), modifier = Modifier.size(42.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Text("لا يوجد مقطع بعد", color = Color.White, fontSize = 14.sp)
+                        Text("اضغط «إضافة» لاختيار فيديو", color = Color(0xFF9A9EAC), fontSize = 11.sp)
                     }
+                } else {
+                    VideoPreview(uri, onDuration)
                 }
-                Text(status, color = Color.LightGray, style = MaterialTheme.typography.bodyMedium)
-                Text("القص والتصدير يعملان على الجهاز. هذه مرحلة أولى؛ سنضيف الخط الزمني متعدد المقاطع والصوت والنصوص والمؤثرات تباعًا.", color = Color(0xFF9AA0B5), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditPanel(
+    hasVideo: Boolean, duration: Long, start: Long, end: Long, exporting: Boolean,
+    onStart: (Long) -> Unit, onEnd: (Long) -> Unit,
+    onCamera: () -> Unit, onExport: () -> Unit, modifier: Modifier = Modifier
+) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("الأدوات", fontSize = 14.sp, color = Color.White)
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                ToolChip(Icons.Default.ContentCut, "قص", true, Modifier.weight(1f))
+                ToolChip(Icons.Default.Tune, "ضبط", false, Modifier.weight(1f))
+                ToolChip(Icons.Default.MusicNote, "صوت", false, Modifier.weight(1f))
+                ToolChip(Icons.Default.TextFields, "نص", false, Modifier.weight(1f))
+            }
+            HorizontalDivider(color = Color(0xFF353946))
+            Text("خصائص المقطع", color = Color(0xFFB8BBC8), fontSize = 11.sp)
+            Text("نقطة البداية  •  ${timeLabel(start)}", fontSize = 11.sp, color = Color.White)
+            Slider(
+                value = start.toFloat().coerceIn(0f, (duration - 100L).coerceAtLeast(0L).toFloat()),
+                onValueChange = { onStart(it.toLong()) },
+                valueRange = 0f..(duration - 100L).coerceAtLeast(1L).toFloat(),
+                enabled = hasVideo && duration > 100L
+            )
+            Text("نقطة النهاية  •  ${timeLabel(end)}", fontSize = 11.sp, color = Color.White)
+            Slider(
+                value = end.toFloat().coerceIn((start + 100L).toFloat(), duration.coerceAtLeast(start + 100L).toFloat()),
+                onValueChange = { onEnd(it.toLong()) },
+                valueRange = (start + 100L).toFloat()..duration.coerceAtLeast(start + 100L).toFloat(),
+                enabled = hasVideo && duration > 100L
+            )
+            Text("المدة المحددة: ${timeLabel((end - start).coerceAtLeast(0L))}", color = Mint, fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onCamera, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.CameraAlt, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("تصوير", fontSize = 11.sp)
+                }
+                Button(onClick = onExport, enabled = hasVideo && duration > 100L && end > start && !exporting, modifier = Modifier.weight(1.35f)) {
+                    if (exporting) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
+                    else Icon(Icons.Default.FileDownload, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp)); Text(if (exporting) "تصدير…" else "تصدير MP4", fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, modifier: Modifier = Modifier) {
+    Surface(modifier, color = if (selected) Color(0xFF393052) else Panel2, shape = RoundedCornerShape(8.dp)) {
+        Column(Modifier.padding(vertical = 7.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, null, tint = if (selected) Accent else Color(0xFFB8BBC8), modifier = Modifier.size(17.dp))
+            Spacer(Modifier.height(3.dp))
+            Text(label, color = if (selected) Color.White else Color(0xFFB8BBC8), fontSize = 9.sp)
+        }
+    }
+}
+
+@Composable
+private fun TimelinePanel(hasVideo: Boolean, duration: Long, start: Long, end: Long) {
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("الخط الزمني", color = Color.White, fontSize = 14.sp)
+                Spacer(Modifier.weight(1f))
+                Text(if (hasVideo) "مسار التحرير" else "مشروع جديد", color = Color(0xFF9DA2B2), fontSize = 10.sp)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                for (tick in listOf("00:00", "00:05", "00:10", "00:15", "00:20", "00:25")) {
+                    Text(tick, color = Color(0xFF858A9A), fontSize = 9.sp)
+                }
+            }
+            TimelineLane("V1  فيديو", if (hasVideo) "المقطع الأساسي  •  ${timeLabel((end - start).coerceAtLeast(0L))}" else "أضف فيديو لبدء المسار", hasVideo, Color(0xFF5C4B91))
+            TimelineLane("A1  صوت", "مسار الصوت — أضف الموسيقى لاحقًا", false, Color(0xFF245F5B))
+            TimelineLane("T1  نص", "مسار العناوين والترجمة", false, Color(0xFF77542F))
+            Text("المقطع الأصلي محفوظ؛ التحديد الحالي يحدد الجزء الذي سيُصدّر.", color = Color(0xFF858A9A), fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun TimelineLane(label: String, clipText: String, active: Boolean, tint: Color) {
+    Row(Modifier.fillMaxWidth().height(42.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Color(0xFFB8BBC8), fontSize = 10.sp, modifier = Modifier.width(76.dp))
+        Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 3.dp).background(Color(0xFF11131A), RoundedCornerShape(5.dp))) {
+            if (active) {
+                Box(Modifier.fillMaxWidth(0.72f).fillMaxHeight().padding(2.dp).background(tint, RoundedCornerShape(4.dp)), contentAlignment = Alignment.CenterStart) {
+                    Text(clipText, color = Color.White, fontSize = 9.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 7.dp))
+                }
+            } else {
+                Text(clipText, color = Color(0xFF686D7B), fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterStart).padding(start = 8.dp))
             }
         }
     }
@@ -229,5 +369,8 @@ private fun VideoPreview(uri: Uri, onDuration: (Long) -> Unit) {
         }
     }
     DisposableEffect(player) { onDispose { player.release() } }
-    AndroidView(factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } }, modifier = Modifier.fillMaxSize())
+    AndroidView(
+        factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = true } },
+        modifier = Modifier.fillMaxSize()
+    )
 }
