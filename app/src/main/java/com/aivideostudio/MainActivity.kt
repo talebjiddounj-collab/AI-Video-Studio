@@ -52,7 +52,33 @@ private val Mint = Color(0xFF4BD6B2)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        showPreviousCrashReport()
         setContent { StudioScreen() }
+    }
+
+    private fun showPreviousCrashReport() {
+        val reportFile = java.io.File(applicationContext.filesDir, "last_startup_crash.txt")
+        if (!reportFile.exists()) return
+        val report = try { reportFile.readText().take(12000) } catch (_: Exception) { "تعذر قراءة تقرير العطل." }
+        val details = android.widget.TextView(this).apply {
+            text = report
+            textSize = 12f
+            setTextIsSelectable(true)
+            setPadding(28, 20, 28, 20)
+        }
+        val scroll = android.widget.ScrollView(this).apply { addView(details) }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("تم رصد سبب إغلاق التطبيق")
+            .setMessage("انسخ تقرير الخطأ وأرسله لي حتى أحدد السطر المسبب للمشكلة.")
+            .setView(scroll)
+            .setPositiveButton("نسخ التقرير") { _, _ ->
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("AI Video Studio crash report", report))
+                reportFile.delete()
+                android.widget.Toast.makeText(this, "تم نسخ التقرير. أرسله هنا في المحادثة.", android.widget.Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton("متابعة", null)
+            .show()
     }
 }
 
