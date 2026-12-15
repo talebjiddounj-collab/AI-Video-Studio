@@ -267,10 +267,12 @@ private fun EditPanel(
                 enabled = hasVideo && duration > 100L
             )
             Text("نقطة النهاية  •  ${timeLabel(end)}", fontSize = 11.sp, color = Color.White)
+            val minimumEnd = start + 100L
+            val maximumEnd = duration.coerceAtLeast(minimumEnd + 1L)
             Slider(
-                value = end.toFloat().coerceIn((start + 100L).toFloat(), duration.coerceAtLeast(start + 100L).toFloat()),
+                value = end.toFloat().coerceIn(minimumEnd.toFloat(), maximumEnd.toFloat()),
                 onValueChange = { onEnd(it.toLong()) },
-                valueRange = (start + 100L).toFloat()..duration.coerceAtLeast(start + 100L).toFloat(),
+                valueRange = minimumEnd.toFloat()..maximumEnd.toFloat(),
                 enabled = hasVideo && duration > 100L
             )
             Text("المدة المحددة: ${timeLabel((end - start).coerceAtLeast(0L))}", color = Mint, fontSize = 11.sp)
