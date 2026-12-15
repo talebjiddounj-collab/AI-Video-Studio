@@ -204,18 +204,7 @@ private fun StudioScreen() {
                             Spacer(Modifier.width(9.dp))
                             Text(status, color = Color(0xFFD7D9E2), fontSize = 12.sp, modifier = Modifier.weight(1f))
                             if (resultPath != null) {
-                                TextButton(onClick = {
-                                    val file = File(resultPath!!)
-                                    val shareUri = androidx.core.content.FileProvider.getUriForFile(
-                                        context, context.packageName + ".provider", file
-                                    )
-                                    val send = Intent(Intent.ACTION_SEND).apply {
-                                        type = "video/mp4"
-                                        putExtra(Intent.EXTRA_STREAM, shareUri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    }
-                                    context.startActivity(Intent.createChooser(send, "مشاركة الفيديو"))
-                                }) { Text("مشاركة") }
+                                Text("تم حفظ MP4", color = Mint, fontSize = 10.sp)
                             }
                         }
                     }
